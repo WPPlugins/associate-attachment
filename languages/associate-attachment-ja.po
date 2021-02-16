@@ -1,0 +1,103 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Associate Attachment\n"
+"POT-Creation-Date: 2017-12-16 12:05+0900\n"
+"PO-Revision-Date: 2017-12-16 16:41+0900\n"
+"Last-Translator: ishitaka\n"
+"Language-Team: \n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Poedit-Basepath: ..\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Poedit-SourceCharset: UTF-8\n"
+"X-Poedit-KeywordsList: __;_e;_n:1,2;_x:1,2c;_ex:1,2c;_nx:4c,1,2;esc_attr__;"
+"esc_attr_e;esc_attr_x:1,2c;esc_html__;esc_html_e;esc_html_x:1,2c;"
+"_n_noop:1,2;_nx_noop:3c,1,2;__ngettext_noop:1,2\n"
+"X-Generator: Poedit 1.8.6\n"
+"X-Poedit-SearchPath-0: .\n"
+
+#: admin.php:29 admin.php:30 admin.php:146
+msgid "Associate Image Tool"
+msgstr "画像関連付けツール"
+
+#: admin.php:124
+#, php-format
+msgid "\"%s\" (ID %d) associated."
+msgstr "\"%s\" (ID %d) 関連付けました。"
+
+#: admin.php:127
+#, php-format
+msgid "\"%s\" (ID %d) failed."
+msgstr "\"%s\" (ID %d) 失敗しました。"
+
+#: admin.php:154
+#, php-format
+msgid "%s was not found."
+msgstr "%s が見つかりませんでした。"
+
+#: admin.php:167
+msgid "Abort..."
+msgstr "中止しています..."
+
+#: admin.php:168
+msgid "Completed. There is no failure."
+msgstr "完了しました。失敗はありません。"
+
+#: admin.php:169
+#, php-format
+msgid "Completed. %s failed."
+msgstr "完了しました。%s 件の失敗があります。"
+
+#: admin.php:172
+msgid ""
+"It may take some time. Please do not move from this page until it is "
+"completed."
+msgstr ""
+"時間が掛かる場合があります。完了するまで、このページから移動しないでくださ"
+"い。"
+
+#: admin.php:176
+msgid "Stop"
+msgstr "中止"
+
+#: admin.php:177
+msgid "Status"
+msgstr "ステータス"
+
+#: admin.php:178
+#, php-format
+msgid "Post Type: %s"
+msgstr "投稿タイプ: %s"
+
+#: admin.php:179
+#, php-format
+msgid "Total: %s"
+msgstr "合計: %s"
+
+#: admin.php:180
+#, php-format
+msgid "Success: %s"
+msgstr "成功: %s"
+
+#: admin.php:181
+#, php-format
+msgid "Failure: %s"
+msgstr "失敗: %s"
+
+#: admin.php:191
+msgid "Associates an attached image with a post."
+msgstr "添付画像を投稿と関連付けます。"
+
+#: admin.php:192
+msgid "Post Type: "
+msgstr "投稿タイプ: "
+
+#: admin.php:203
+msgid "Association"
+msgstr "関連付け"
+
+#. Description of the plugin/theme
+msgid "Associate the media library image with the post."
+msgstr "メディアライブラリの画像を投稿と関連付けます。"
