@@ -89,6 +89,8 @@ class Associate_Attachment_Admin {
 				preg_match_all( '/<img .*?src\s*=\s*[\"|\'](.*?)[\"|\'].*?>/i', $content, $matches );
 				foreach ( $matches[0] as $key => $img ) {
 
+					$attachment_id = 0;
+
 					// Get the ID from the wp-image-{$id} class.
 					$class_matches = array();
 					if ( preg_match( '/class\s*=\s*[\"|\'].*?wp-image-([0-9]*).*?[\"|\']/i', $img, $class_matches ) ) {

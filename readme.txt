@@ -1,10 +1,10 @@
 === Associate Attachment ===
 Contributors: ishitaka
-Tags: images attachment media
+Tags: images, media library
 Requires at least: 4.5
 Tested up to: 5.6
 Requires PHP: 5.6
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,18 +12,29 @@ Associate the media library image with the post.
 
 == Description ==
 
-Associate the media library image with the post.
+Associate images and posts in the media library at once (set "Uploaded to"). 
 
 == Installation ==
 
 1. Upload the `associate-attachment` folder to the `/wp-content/plugins/` directory.
 2. Activate the plugin through the Plugins menu in WordPress.
 
+== Frequently Asked Questions ==
+
+= How this plugin works =
+
+[Associate Attachment plugin](https://xakuro.com/wordpress/associate-attachment/).
+
 == Screenshots ==
 
-1. Associate Image Tool page.
+1. Media Library page.
+2. Associate Image Tool page.
 
 == Changelog ==
+
+= 1.0.1 =
+* Migrated language packs to translate.wordpress.org (GlotPress).
+* Fixed a bug that may not be associated.
 
 = 1.0.0 =
 * Initial release.
