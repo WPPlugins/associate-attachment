@@ -72,7 +72,7 @@ class Associate_Attachment_Admin {
 		}
 
 		set_time_limit( 600 );
-		error_reporting( 0 );
+		// error_reporting( 0 );
 		header( 'Content-type: application/json' );
 
 		$post_id = (int)$_REQUEST['id'];
@@ -115,7 +115,7 @@ class Associate_Attachment_Admin {
 						}
 					}
 				}
-				
+
 				// Featured Image
 				$thumbnail_id = get_post_thumbnail_id( $post_id );
 				if ( $thumbnail_id ) {
@@ -126,7 +126,7 @@ class Associate_Attachment_Admin {
 						$update_counter += $result;
 					}
 				}
-				
+
 				if ( $error_counter === 0) {
 					if ( $update_counter === 0 ) {
 						die( json_encode( array( 'success' => 'Untreated.' ) ) );
