@@ -31,7 +31,7 @@ class Associate_Attachment_Admin {
 	function admin_menu() {
 		$this->tools_menu_id = add_management_page(
 			__( 'Associate Image Tool', 'associate-attachment' ),
-			__( 'Associate Image Tool', 'associate-attachment' ),
+			_x( 'Associate Image', 'setting', 'associate-attachment' ),
 			'manage_options',
 			'associate-attachment',
 			array( $this, 'tools_page' )
@@ -60,22 +60,21 @@ class Associate_Attachment_Admin {
 	 */
 	public function update_attachment_post_parent( $attachment_id, $post_id ) {
 		global $wpdb;
-		return $wpdb->query( $wpdb->prepare( "UPDATE $wpdb->posts SET post_parent=%d WHERE post_type='attachment' AND ID=%d", $post_id, $attachment_id ) );
+		return $wpdb->query( $wpdb->prepare( "UPDATE $wpdb->posts SET post_parent=%d WHERE post_type = 'attachment' AND ID = %d", $post_id, $attachment_id ) );
 	}
 
 	/**
 	 * Associate attachment image in AJAX.
 	 */
 	public function ajax_associate_attachment() {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			die( '-1' );
-		}
+		check_ajax_referer( 'associate-attachment-tool', 'nonce' );
+
+		//if ( ! current_user_can( 'manage_options' ) ) { die( '-1' ); }
 
 		set_time_limit( 600 );
-		// error_reporting( 0 );
 		header( 'Content-type: application/json' );
 
-		$post_id = (int)$_REQUEST['id'];
+		$post_id = (int) $_REQUEST['id'];
 		$error_counter = 0;
 		$update_counter = 0;
 
@@ -159,7 +158,16 @@ class Associate_Attachment_Admin {
 
 			$post_type = sanitize_text_field( $_REQUEST['associate-attachment-post-type'] );
 			$post_type_object = get_post_type_object( $post_type );
-			$posts = $wpdb->get_results( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type='%s' AND post_status='publish' ORDER BY ID DESC", $post_type ) );
+			$posts = $wpdb->get_results( $wpdb->prepare(
+				"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND (" .
+				" post_status = 'publish'" .
+				" OR post_status = 'private'" .
+				" OR post_status = 'future'" .
+				" OR post_status = 'draft'" . 
+				" OR post_status = 'pending'" .
+				") ORDER BY ID DESC",
+				$post_type
+			) );
 			if ( ! $posts || count( $posts ) === 0 ) {
 				echo '<p>' . sprintf( __( '%s was not found.', 'associate-attachment' ), $post_type_object->label ) . '</p>';
 				echo '</div>';
@@ -172,6 +180,7 @@ class Associate_Attachment_Admin {
 
 			$post_count = count( $post_ids );
 			$associate_attachment_values = array(
+				'nonce' => wp_create_nonce( 'associate-attachment-tool' ),
 				'post_ids' => $post_ids,
 				'post_count' => $post_count,
 				'stop_button_message' => __( 'Abort...', 'associate-attachment' ),
@@ -246,11 +255,11 @@ class Associate_Attachment_Admin {
 			// $attached_file = ltrim( $full_size_url, $base_url . '/' );
 			$attached_file = str_replace( $base_url . '/', '', $full_size_url );
 			$attachment_id = $wpdb->get_var( $wpdb->prepare(
-				"SELECT post_id FROM $wpdb->postmeta WHERE meta_key='_wp_attached_file' AND meta_value='%s' LIMIT 1;",
+				"SELECT post_id FROM $wpdb->postmeta WHERE meta_key = '_wp_attached_file' AND meta_value = %s LIMIT 1;",
 				$attached_file
 			) );
 		}
 
-		return (int)$attachment_id;
+		return (int) $attachment_id;
 	}
 }

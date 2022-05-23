@@ -6,7 +6,7 @@ Description: Associate the media library image with the post.
 Author: Xakuro
 Author URI: https://xakuro.com/
 License: GPLv2
-Version: 1.0.2
+Version: 1.1.0
 Text Domain: associate-attachment
 Domain Path: /languages/
 */
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ASSOCIATE_ATTACHMENT_VERSION', '1.0.2' );
+define( 'ASSOCIATE_ATTACHMENT_VERSION', '1.1.0' );
 
 class Associate_Attachment {
 	public $admin;
@@ -27,7 +27,7 @@ class Associate_Attachment {
 		load_plugin_textdomain( 'associate-attachment' );
 
 		if ( is_admin() ) {
-			require_once( plugin_dir_path( __FILE__ ) . 'admin.php' );
+			require_once( __DIR__ . '/admin.php' );
 			$admin = new Associate_Attachment_Admin( $this );
 		}
 	}

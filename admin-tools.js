@@ -60,7 +60,7 @@ var AssociateAttachmentTool;
       $.ajax({
         type: 'POST',
         url: ajaxurl,
-        data: { action: 'associate_attachment', id: id },
+        data: { action: 'associate_attachment', nonce: parameters.nonce, id: id },
         success: function (response) {
           if (response !== Object(response) || (typeof response.success === 'undefined' && typeof response.error === 'undefined')) {
             response = new Object;
@@ -75,6 +75,9 @@ var AssociateAttachmentTool;
           }
         },
         error: function (response) {
+          response = new Object;
+          response.success = false;
+          response.error = "Fatal error.";
           self.updateStatus(response);
           if (parameters.post_ids.length && !abort_flag) {
             self.start(parameters.post_ids.shift());
