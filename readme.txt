@@ -1,10 +1,10 @@
 === Associate Attachment ===
 Contributors: ishitaka
 Tags: images, media library
-Requires at least: 4.5
+Requires at least: 4.9
 Tested up to: 6.0
 Requires PHP: 5.6
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,15 +32,12 @@ Associate images and posts in the media library at once (set "Uploaded to").
 
 == Changelog ==
 
+= 1.2.0 =
+* Added support for reusable block.
+* Added ability to disassociate all media.
+
 = 1.1.0 =
 * Changed the target post status from publish to publish, private, future, draft and pending.
-
-= 1.0.2 =
-* Added support for PHP 8.
-
-= 1.0.1 =
-* Migrated language packs to translate.wordpress.org (GlotPress).
-* Fixed a bug that may not be associated.
 
 = 1.0.0 =
 * Initial release.

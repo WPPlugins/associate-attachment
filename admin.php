@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Associate_Attachment_Admin class.
  *
@@ -10,6 +11,8 @@ class Associate_Attachment_Admin {
 
 	/**
 	 * Construction.
+	 *
+	 * @since 1.0.0
 	 */
 	public function __construct( $parent ) {
 		$this->parent = $parent;
@@ -18,8 +21,10 @@ class Associate_Attachment_Admin {
 
 	/**
 	 * Set up processing in the administration panel.
+	 *
+	 * @since 1.0.0
 	 */
-	function setup() {
+	public function setup() {
 		add_action( 'admin_menu', array( $this, 'admin_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_enqueue_scripts' ) );
 		add_action( 'wp_ajax_associate_attachment', array( $this, 'ajax_associate_attachment' ) );
@@ -27,8 +32,10 @@ class Associate_Attachment_Admin {
 
 	/**
 	 * Add a menu to the administration panel.
+	 *
+	 * @since 1.0.0
 	 */
-	function admin_menu() {
+	public function admin_menu() {
 		$this->tools_menu_id = add_management_page(
 			__( 'Associate Image Tool', 'associate-attachment' ),
 			_x( 'Associate Image', 'setting', 'associate-attachment' ),
@@ -40,8 +47,10 @@ class Associate_Attachment_Admin {
 
 	/**
 	 * Enqueue styles and scripts in the administration panel.
+	 *
+	 * @since 1.0.0
 	 */
-	function admin_enqueue_scripts( $hook_suffix ) {
+	public function admin_enqueue_scripts( $hook_suffix ) {
 		if ( $hook_suffix == $this->tools_menu_id ) {
 			$min = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 			wp_enqueue_style( 'associate-attachment', plugins_url( '/admin-tools.css', __FILE__ ), false, ASSOCIATE_ATTACHMENT_VERSION );
@@ -52,6 +61,8 @@ class Associate_Attachment_Admin {
 
 	/**
 	 * Associates an attachment file with a post.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @global wpdb $wpdb
 	 * @param int $attachment_id Attachment ID.
@@ -65,11 +76,13 @@ class Associate_Attachment_Admin {
 
 	/**
 	 * Associate attachment image in AJAX.
+	 *
+	 * @since 1.0.0
 	 */
 	public function ajax_associate_attachment() {
 		check_ajax_referer( 'associate-attachment-tool', 'nonce' );
 
-		//if ( ! current_user_can( 'manage_options' ) ) { die( '-1' ); }
+		if ( ! current_user_can( 'manage_options' ) ) { die( '-1' ); }
 
 		set_time_limit( 600 );
 		header( 'Content-type: application/json' );
@@ -82,7 +95,9 @@ class Associate_Attachment_Admin {
 			$post = get_post( $post_id );
 			if ( $post) {
 				$title = isset( $post->post_title ) ? esc_html( $post->post_title ) : '';
-				$content = do_shortcode( $post->post_content );
+				$content = $post->post_content;
+				$content = function_exists( 'do_blocks' ) ? do_blocks( $post->post_content ) : $post->post_content;
+				$content = do_shortcode( $content );
 
 				$matches = array();
 				preg_match_all( '/<img .*?src\s*=\s*[\"|\'](.*?)[\"|\'].*?>/i', $content, $matches );
@@ -146,14 +161,27 @@ class Associate_Attachment_Admin {
 
 	/**
 	 * Output Associate Attachment Tools page.
+	 *
+	 * @since 1.0.0
 	 */
-	function tools_page() {
+	public function tools_page() {
 		global $wpdb;
 
 		echo '<div id="message" class="updated fade" style="display:none;"></div>';
 		echo '<div class="wrap associate-attachment">';
 		echo '<h1>' . __( 'Associate Image Tool', 'associate-attachment' ) . '</h1>';
-		if ( ! empty( $_POST['associate-attachment'] ) || ! empty( $_REQUEST['associate-attachment-post-type'] ) ) {
+
+		if ( isset( $_POST['associate-attachment-detach-button'] ) ) {
+			check_admin_referer( 'associate-attachment' );
+
+			if ( false !== $wpdb->query( "UPDATE $wpdb->posts SET post_parent = 0 WHERE post_type = 'attachment' AND post_parent <> 0;" ) ) {
+				echo '<div class="notice notice-success is-dismissible"><p><strong>' . __( 'Detached.', 'associate-attachment' ) . '</strong></p></div>';
+			} else {
+				echo '<div class="notice notice-error is-dismissible"><p><strong>' . __( 'Failed to detach.', 'associate-attachment' ) . '</strong></p></div>';
+			}
+		}
+
+		if ( isset( $_POST['associate-attachment-attach-button'] ) ) {
 			check_admin_referer( 'associate-attachment' );
 
 			$post_type = sanitize_text_field( $_REQUEST['associate-attachment-post-type'] );
@@ -209,17 +237,28 @@ class Associate_Attachment_Admin {
 
 			echo '<p>' . __( 'Associates an attached image with a post.', 'associate-attachment' );
 			echo '<p>' . __( 'Post Type: ', 'associate-attachment' );
+
 			$post_types = get_post_types( array(), 'objects' );
 			echo '<select id="associate-attachment-post-type" name="associate-attachment-post-type">';
 			foreach ( $post_types as $post_type ) {
-				if ( post_type_supports( $post_type->name, 'thumbnail' ) ) {
+				if (
+					( $post_type->public || 'wp_block' === $post_type->name )
+					&& (post_type_supports( $post_type->name, 'editor' ) || post_type_supports( $post_type->name, 'thumbnail' ) )
+				) {
 					echo '<option value="' . $post_type->name . '">' . $post_type->label . '</option >';
 				}
 			}
 			echo '</select>';
 			echo '</p>';
 
-			echo '<p><input type="submit" class="button button-primary hide-if-no-js" name="associate-attachment" id="associate-attachment" value="' . __( 'Association', 'associate-attachment' ) . '" /></p>';
+			echo '<p><input type="submit" class="button button-primary hide-if-no-js" name="associate-attachment-attach-button" id="associate-attachment-attach-button" value="' . __( 'Association', 'associate-attachment' ) . '" /></p>';
+
+			echo '<p><label for="associate-attachment-detach-check"><input name="associate-attachment-detach-check" type="checkbox" id="associate-attachment-detach-check" value="1" onchange="document.getElementById(\'associate-attachment-detach-button\').disabled = !this.checked;">' .
+				__( 'Detach all medias association.', 'associate-attachment' ) . '</label>';
+			printf( '<p><input type="submit" class="button button-danger" name="associate-attachment-detach-button" id="associate-attachment-detach-button" value="%s" disabled onclick="return confirm( \'%s\' );" /></p>',
+				esc_attr( __( 'Detach', 'associate-attachment' ) ),
+				esc_js( __( "Detach all medias association.\nThis action cannot be undone.\nClick 'Cancel' to go back, 'OK' to confirm the detach.", 'associate-attachment' ) )
+			);
 
 			echo '</form>';
 		}
@@ -228,6 +267,8 @@ class Associate_Attachment_Admin {
 
 	/**
 	 * Acquire the ID from the URL of the attachment file.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @global wpdb $wpdb
 	 * @param string $url Attachment file URL.
