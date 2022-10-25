@@ -114,10 +114,7 @@ class Associate_Attachment_Admin {
 					// Get ID from URL.
 					if ( ! $attachment_id ) {
 						$url = $matches[1][$key];
-						$attachment_id = $this->get_attachment_id_by_url( $url );
-						if ( ! $attachment_id ) {
-							$attachment_id = $this->get_attachment_id_by_url( $url, false );
-						}
+						$attachment_id = $this->attachment_url_to_postid( $url );
 					}
 
 					if ( $attachment_id ) {
@@ -266,41 +263,65 @@ class Associate_Attachment_Admin {
 	}
 
 	/**
-	 * Acquire the ID from the URL of the attachment file.
+	 * attachment_url_to_postid() subsize support version.
 	 *
-	 * @since 1.0.0
+	 * @since 1.2.1
 	 *
-	 * @global wpdb $wpdb
-	 * @param string $url Attachment file URL.
-	 * @param bool $is_full_size option. A value indicating whether it is full size. True for full size, false for different size. The default is true.
-	 * @return int It returns ID (1 or more) if it succeeds, 0 if it does not exist.
+	 * @global wpdb $wpdb WordPress database abstraction object.
+	 *
+	 * @param string $url The URL to resolve.
+	 * @return int The found post ID, or 0 on failure.
 	 */
-	public function get_attachment_id_by_url( $url, $is_full_size = true ) {
+	private function attachment_url_to_postid( $url ) {
 		global $wpdb;
 
-		$attachment_id = 0;
-		$full_size_url = $url;
+		$dir  = wp_get_upload_dir();
+		$path = $url;
 
-		if ( ! $is_full_size ) {
-			// Remove the size notation (-999x999) from the URL to get the full-size URL.
-			$full_size_url = preg_replace( '/(-[0-9]+x[0-9]+)(\.[^.]+){0,1}$/i', '${2}', $url );
-			if ( $url === $full_size_url ) {
-				// Abort because it is not a different size.
-				return $attachment_id;
+		$site_url   = parse_url( $dir['url'] );
+		$image_path = parse_url( $path );
+
+		// Force the protocols to match if needed.
+		if ( isset( $image_path['scheme'] ) && ( $image_path['scheme'] !== $site_url['scheme'] ) ) {
+			$path = str_replace( $image_path['scheme'], $site_url['scheme'], $path );
+		}
+
+		if ( 0 === strpos( $path, $dir['baseurl'] . '/' ) ) {
+			$path = substr( $path, strlen( $dir['baseurl'] . '/' ) );
+		}
+
+		$mime_type = wp_check_filetype( $path );
+		$is_image = 0 === strpos( $mime_type['type'], 'image/' );
+
+		if ( $is_image ) {
+			$sql = $wpdb->prepare(
+				"SELECT pm.post_id FROM $wpdb->postmeta as pm INNER JOIN $wpdb->posts as p ON ( pm.post_id = p.ID ) " .
+				"WHERE p.post_type = 'attachment' AND p.post_status = 'inherit' AND pm.meta_key = '_wp_attachment_metadata' AND meta_value LIKE %s",
+				'%' . basename( $path ) . '%'
+			);
+		} else {
+			$sql = $wpdb->prepare(
+				"SELECT post_id FROM $wpdb->postmeta WHERE meta_key = '_wp_attached_file' AND meta_value = %s",
+				$path
+			);
+		}
+
+		$post_id = $wpdb->get_var( $sql );
+
+		if ( $post_id && $is_image ) {
+			$meta = wp_get_attachment_metadata( $post_id );
+			if ( isset( $meta['file'], $meta['sizes'] ) ) {
+				$path = basename( $path );
+
+				$original_file = basename( $meta['file'] );
+				$cropped_image_files = wp_list_pluck( $meta['sizes'], 'file' );
+
+				if ( ! ( $original_file === $path || in_array( $path, $cropped_image_files ) ) ) {
+					$post_id = null;
+				}
 			}
 		}
 
-		$uploads = wp_upload_dir();
-		$base_url = $uploads['baseurl'];
-		if ( strpos( $full_size_url, $base_url ) === 0 ) {
-			// $attached_file = ltrim( $full_size_url, $base_url . '/' );
-			$attached_file = str_replace( $base_url . '/', '', $full_size_url );
-			$attachment_id = $wpdb->get_var( $wpdb->prepare(
-				"SELECT post_id FROM $wpdb->postmeta WHERE meta_key = '_wp_attached_file' AND meta_value = %s LIMIT 1;",
-				$attached_file
-			) );
-		}
-
-		return (int) $attachment_id;
+		return (int) $post_id;
 	}
 }
