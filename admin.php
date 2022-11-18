@@ -1,10 +1,10 @@
 <?php
-
 /**
  * Associate_Attachment_Admin class.
  *
  * @since 1.0.0
  */
+
 class Associate_Attachment_Admin {
 	private $parent;
 	private $tools_menu_id;
@@ -85,75 +85,71 @@ class Associate_Attachment_Admin {
 		if ( ! current_user_can( 'manage_options' ) ) { die( '-1' ); }
 
 		set_time_limit( 600 );
-		header( 'Content-type: application/json' );
+		header( 'Content-type: application/json; charset=utf-8' );
 
-		$post_id = (int) $_REQUEST['id'];
+		$post_ids = (array) $_REQUEST['ids'];
+		$counter = 0;
 		$error_counter = 0;
-		$update_counter = 0;
+		$messages = array();
 
 		try {
-			$post = get_post( $post_id );
-			if ( $post) {
-				$title = isset( $post->post_title ) ? esc_html( $post->post_title ) : '';
-				$content = $post->post_content;
-				$content = function_exists( 'do_blocks' ) ? do_blocks( $post->post_content ) : $post->post_content;
-				$content = do_shortcode( $content );
+			foreach( $post_ids as $post_id ) {
+				$is_error = false;
+				$counter++;
 
-				$matches = array();
-				preg_match_all( '/<img .*?src\s*=\s*[\"|\'](.*?)[\"|\'].*?>/i', $content, $matches );
-				foreach ( $matches[0] as $key => $img ) {
+				$post = get_post( $post_id );
+				if ( $post) {
+					$title = ( mb_strlen( $post->post_title ) > 34 ) ? mb_substr( $post->post_title, 0, 32 ) . '&hellip;' : $post->post_title;
+					$content = $post->post_content;
+					$content = function_exists( 'do_blocks' ) ? do_blocks( $post->post_content ) : $post->post_content;
+					$content = do_shortcode( $content );
 
-					$attachment_id = 0;
+					$matches = array();
+					preg_match_all( '/<img .*?src\s*=\s*[\"|\'](.*?)[\"|\'].*?>/i', $content, $matches );
+					foreach ( $matches[0] as $key => $img ) {
 
-					// Get the ID from the wp-image-{$id} class.
-					$class_matches = array();
-					if ( preg_match( '/class\s*=\s*[\"|\'].*?wp-image-([0-9]*).*?[\"|\']/i', $img, $class_matches ) ) {
-						$attachment_id = $class_matches[1];
-					}
+						$attachment_id = 0;
 
-					// Get ID from URL.
-					if ( ! $attachment_id ) {
-						$url = $matches[1][$key];
-						$attachment_id = $this->attachment_url_to_postid( $url );
-					}
+						// Get the ID from the wp-image-{$id} class.
+						$class_matches = array();
+						if ( preg_match( '/class\s*=\s*[\"|\'].*?wp-image-([0-9]*).*?[\"|\']/i', $img, $class_matches ) ) {
+							$attachment_id = $class_matches[1];
+						}
 
-					if ( $attachment_id ) {
-						$result = $this->update_attachment_post_parent( $attachment_id, $post_id );
-						if ( $result === false ) {
-							$error_counter++;
-						} else {
-							$update_counter += $result;
+						// Get ID from URL.
+						if ( ! $attachment_id ) {
+							$url = $matches[1][$key];
+							$attachment_id = $this->attachment_url_to_postid( $url );
+						}
+
+						if ( $attachment_id ) {
+							if ( false === $this->update_attachment_post_parent( $attachment_id, $post_id ) ) {
+								$is_error = true;
+							}
 						}
 					}
-				}
 
-				// Featured Image
-				$thumbnail_id = get_post_thumbnail_id( $post_id );
-				if ( $thumbnail_id ) {
-					$result = $this->update_attachment_post_parent( $thumbnail_id, $post_id );
-					if ( $result === false ) {
+					// Featured Image
+					$thumbnail_id = get_post_thumbnail_id( $post_id );
+					if ( $thumbnail_id ) {
+						if ( false === $this->update_attachment_post_parent( $thumbnail_id, $post_id ) ) {
+							$is_error = true;
+						}
+					}
+
+					if ( $is_error ) {
+						$messages[] = esc_html( sprintf( __( '"%s" (ID %d) failed.', 'associate-attachment' ), $title, $post_id ) );
 						$error_counter++;
 					} else {
-						$update_counter += $result;
+						// $messages[] = esc_html( sprintf( __( '"%s" (ID %d) associated.', 'associate-attachment' ), $title, $post_id ) );
 					}
 				}
-
-				if ( $error_counter === 0) {
-					if ( $update_counter === 0 ) {
-						die( json_encode( array( 'success' => 'Untreated.' ) ) );
-					} else {
-						die( json_encode( array( 'success' => sprintf( __( '"%s" (ID %d) associated.', 'associate-attachment' ), $title, $post_id ) ) ) );
-					}
-				} else {
-					die( json_encode( array( 'error' => sprintf( __( '"%s" (ID %d) failed.', 'associate-attachment' ), $title, $post_id ) ) ) );
-				}
-			} else {
-				die( json_encode( array( 'error' => 'Post Not Found.' ) ) );
 			}
 		} catch ( Exception $e ) {
-			die( json_encode( array( 'error' => $e->getMessage() ) ) );
+			$messages[] = $e->getMessage();
 		}
-		exit;
+
+		die( json_encode( array( 'count' => $counter, 'error_count' => $error_counter, 'messages' => $messages ) ) );
 	}
 
 	/**
@@ -166,15 +162,15 @@ class Associate_Attachment_Admin {
 
 		echo '<div id="message" class="updated fade" style="display:none;"></div>';
 		echo '<div class="wrap associate-attachment">';
-		echo '<h1>' . __( 'Associate Image Tool', 'associate-attachment' ) . '</h1>';
+		echo '<h1>' . esc_html__( 'Associate Image Tool', 'associate-attachment' ) . '</h1>';
 
 		if ( isset( $_POST['associate-attachment-detach-button'] ) ) {
 			check_admin_referer( 'associate-attachment' );
 
 			if ( false !== $wpdb->query( "UPDATE $wpdb->posts SET post_parent = 0 WHERE post_type = 'attachment' AND post_parent <> 0;" ) ) {
-				echo '<div class="notice notice-success is-dismissible"><p><strong>' . __( 'Detached.', 'associate-attachment' ) . '</strong></p></div>';
+				echo '<div class="notice notice-success is-dismissible"><p><strong>' . esc_html__( 'Detached.', 'associate-attachment' ) . '</strong></p></div>';
 			} else {
-				echo '<div class="notice notice-error is-dismissible"><p><strong>' . __( 'Failed to detach.', 'associate-attachment' ) . '</strong></p></div>';
+				echo '<div class="notice notice-error is-dismissible"><p><strong>' . esc_html__( 'Failed to detach.', 'associate-attachment' ) . '</strong></p></div>';
 			}
 		}
 
@@ -194,8 +190,11 @@ class Associate_Attachment_Admin {
 				$post_type
 			) );
 			if ( ! $posts || count( $posts ) === 0 ) {
-				echo '<p>' . sprintf( __( '%s was not found.', 'associate-attachment' ), $post_type_object->label ) . '</p>';
-				echo '</div>';
+				echo '<p>' . esc_html( sprintf( __( '%s was not found.', 'associate-attachment' ), $post_type_object->label ) ) . '</p>';
+				echo '<div id="associate-attachment-back-link">'
+					. '<p><a href="' . esc_url( admin_url( 'tools.php?page=associate-attachment' ) ) . '">' . esc_html__( '&laquo; Back to Tools page', 'associate-attachment' ) . '</a></p>'
+					. '</div>';
+				echo '</div>'; // .wrap
 				return;
 			}
 			$post_ids = array();
@@ -204,25 +203,40 @@ class Associate_Attachment_Admin {
 			}
 
 			$post_count = count( $post_ids );
+
+			/**
+			 * Filters Count per step.
+			 *
+			 * @since 1.3.0
+			 *
+			 * @param int $count_per_step Count per step.
+			 */
+			$count_per_step = (int) apply_filters( 'associate_attachment_count_per_step', 100 );
+
 			$associate_attachment_values = array(
-				'nonce' => wp_create_nonce( 'associate-attachment-tool' ),
-				'post_ids' => $post_ids,
-				'post_count' => $post_count,
+				'nonce'               => wp_create_nonce( 'associate-attachment-tool' ),
+				'post_ids'            => $post_ids,
+				'post_count'          => $post_count,
+				'count_per_step'      => $count_per_step,
 				'stop_button_message' => __( 'Abort...', 'associate-attachment' ),
-				'success_message' => __( 'Completed. There is no failure.', 'associate-attachment' ),
-				'failure_message' =>  __( 'Completed. %s failed.', 'associate-attachment' )
+				'success_message'     => __( 'Completed. There is no failure.', 'associate-attachment' ),
+				'failure_message'     => __( 'Completed. %s failed.', 'associate-attachment' )
 			);
 
-			echo '<p><span id="associate-attachment-message">' . __( 'It may take some time. Please do not move from this page until it is completed.', 'associate-attachment' ) . '</span></p>';
+			echo '<div id="associate-attachment-back-link" style="display: none;">'
+				. '<p><a href="' . esc_url( admin_url( 'tools.php?page=associate-attachment' ) ) . '">' . esc_html__( '&laquo; Back to Tools page', 'associate-attachment' ) . '</a></p>'
+				. '</div>';
+
+			echo '<p><span id="associate-attachment-message">' . esc_html__( 'It may take some time. Please do not move from this page until it is completed.', 'associate-attachment' ) . '</span></p>';
 			echo '<div id="associate-attachment-bar" style="position:relative; height:25px;">';
 			echo '<div id="associate-attachment-bar-percent" style="position:absolute; left:50%;top:50%; width:300px; margin-left:-150px; height:25px; margin-top:-9px; font-weight:bold; text-align:center;"></div>';
 			echo '</div>';
-			echo '<p><input type="button" class="button hide-if-no-js" name="associate-attachment-stop-bottun" id="associate-attachment-stop-bottun" value="' . __( 'Stop', 'associate-attachment' ) . '" /></p>';
-			echo '<h3 class="title">' . __( 'Status', 'associate-attachment' ) . '</h3>';
-			echo '<p>' . sprintf( __( 'Post Type: %s', 'associate-attachment' ), esc_html( $post_type_object->label ) ) . '</p>';
-			echo '<p>' . sprintf( __( 'Total: %s', 'associate-attachment' ), $post_count ) . '</p>';
-			echo '<p>' . sprintf( __( 'Success: %s', 'associate-attachment' ), '<span id="associate-attachment-success-count">0</span>' ) . '</p>';
-			echo '<p>' . sprintf( __( 'Failure: %s', 'associate-attachment' ), '<span id="associate-attachment-error-count">0</span>' ) . '</p>';
+			echo '<p><input type="button" class="button hide-if-no-js" name="associate-attachment-stop-bottun" id="associate-attachment-stop-bottun" value="' . esc_html__( 'Stop', 'associate-attachment' ) . '" /></p>';
+			echo '<h3 class="title">' . esc_html__( 'Status', 'associate-attachment' ) . '</h3>';
+			echo '<p>' . esc_html( sprintf( __( 'Post Type: %s', 'associate-attachment' ), $post_type_object->label ) ) . '</p>';
+			echo '<p>' . esc_html( sprintf( __( 'Total: %s', 'associate-attachment' ), $post_count ) ) . '</p>';
+			echo '<p>' . sprintf( esc_html__( 'Success: %s', 'associate-attachment' ), '<span id="associate-attachment-success-count">0</span>' ) . '</p>';
+			echo '<p>' . sprintf( esc_html__( 'Failure: %s', 'associate-attachment' ), '<span id="associate-attachment-error-count">0</span>' ) . '</p>';
 			echo '<ol id="associate-attachment-msg"></ol>';
 
 			echo '<script type="text/javascript">';
@@ -232,8 +246,8 @@ class Associate_Attachment_Admin {
 			echo '<form method="post" action="">';
 			wp_nonce_field( 'associate-attachment' );
 
-			echo '<p>' . __( 'Associates an attached image with a post.', 'associate-attachment' );
-			echo '<p>' . __( 'Post Type: ', 'associate-attachment' );
+			echo '<p>' . esc_html__( 'Associates an attached image with a post.', 'associate-attachment' );
+			echo '<p>' . esc_html__( 'Post Type: ', 'associate-attachment' );
 
 			$post_types = get_post_types( array(), 'objects' );
 			echo '<select id="associate-attachment-post-type" name="associate-attachment-post-type">';
@@ -248,10 +262,10 @@ class Associate_Attachment_Admin {
 			echo '</select>';
 			echo '</p>';
 
-			echo '<p><input type="submit" class="button button-primary hide-if-no-js" name="associate-attachment-attach-button" id="associate-attachment-attach-button" value="' . __( 'Association', 'associate-attachment' ) . '" /></p>';
+			echo '<p><input type="submit" class="button button-primary hide-if-no-js" name="associate-attachment-attach-button" id="associate-attachment-attach-button" value="' . esc_html__( 'Association', 'associate-attachment' ) . '" /></p>';
 
 			echo '<p><label for="associate-attachment-detach-check"><input name="associate-attachment-detach-check" type="checkbox" id="associate-attachment-detach-check" value="1" onchange="document.getElementById(\'associate-attachment-detach-button\').disabled = !this.checked;">' .
-				__( 'Detach all medias association.', 'associate-attachment' ) . '</label>';
+				esc_html__( 'Detach all medias association.', 'associate-attachment' ) . '</label>';
 			printf( '<p><input type="submit" class="button button-danger" name="associate-attachment-detach-button" id="associate-attachment-detach-button" value="%s" disabled onclick="return confirm( \'%s\' );" /></p>',
 				esc_attr( __( 'Detach', 'associate-attachment' ) ),
 				esc_js( __( "Detach all medias association.\nThis action cannot be undone.\nClick 'Cancel' to go back, 'OK' to confirm the detach.", 'associate-attachment' ) )
