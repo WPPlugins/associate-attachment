@@ -8,7 +8,7 @@ Author URI: https://xakuro.com/
 License: GPLv2
 Requires at least: 4.9
 Requires PHP: 5.6
-Version: 1.3.0
+Version: 1.3.1
 Text Domain: associate-attachment
 Domain Path: /languages/
 */
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ASSOCIATE_ATTACHMENT_VERSION', '1.3.0' );
+define( 'ASSOCIATE_ATTACHMENT_VERSION', '1.3.1' );
 
 class Associate_Attachment {
 	public $admin;

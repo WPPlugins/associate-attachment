@@ -11,9 +11,9 @@ var AssociateAttachmentTool;
       abort_flag = false;
 
     this.sprintf = function() {
-      let _arg = $.makeArray(arguments), template = _arg.shift(), i;
-      for (i in _arg) {
-          template = template.replace("%s", _arg[i]);
+      let arg = $.makeArray(arguments), template = arg.shift(), i;
+      for (i in arg) {
+          template = template.replace("%s", arg[i]);
       }
       return template;
     };
@@ -33,17 +33,31 @@ var AssociateAttachmentTool;
     };
 
     this.finalization = function() {
-      let msg = '';
+      let $message = $("#message");
+      let s;
+
       $("#associate-attachment-stop-bottun").hide();
-      if (error_counter > 0) {
-        msg = this.sprintf(parameters.failure_message, error_counter);
-      } else {
-        msg = parameters.success_message;
-      }
       $("#associate-attachment-message").hide();
-      $("#message").html("<p><strong>" + msg + "</strong></p>");
-      $("#message").show();
       $("#associate-attachment-back-link").show();
+
+      if ( abort_flag ) {
+        s = parameters.about_message;
+        $message.addClass("notice-success");
+      } else {
+        if (0 === parameters.post_ids.length) {
+          if (0 === error_counter) {
+            s = parameters.success_message;
+          } else {
+            s = this.sprintf(parameters.failure_message, error_counter);
+          }
+          $message.addClass("notice-success");
+        } else {
+          s = parameters.error_message;
+          $message.addClass("notice-warning");
+        }
+      }
+      $message.html("<p><strong>" + s + "</strong></p>");
+      $message.show();
     };
 
     this.init = function(id) {
@@ -68,7 +82,7 @@ var AssociateAttachmentTool;
           response.count = 0;
         }
         self.updateStatus(response);
-        if (parameters.post_ids.length && !abort_flag) {
+        if (parameters.post_ids.length && !abort_flag && response.count === ids.length) {
           self.start(parameters.post_ids.splice(0, parameters.count_per_step));
         } else {
           self.finalization();

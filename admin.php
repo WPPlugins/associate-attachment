@@ -160,7 +160,7 @@ class Associate_Attachment_Admin {
 	public function tools_page() {
 		global $wpdb;
 
-		echo '<div id="message" class="updated fade" style="display:none;"></div>';
+		echo '<div id="message" class="fade notice" style="display:none;"></div>';
 		echo '<div class="wrap associate-attachment">';
 		echo '<h1>' . esc_html__( 'Associate Image Tool', 'associate-attachment' ) . '</h1>';
 
@@ -220,7 +220,9 @@ class Associate_Attachment_Admin {
 				'count_per_step'      => $count_per_step,
 				'stop_button_message' => __( 'Abort...', 'associate-attachment' ),
 				'success_message'     => __( 'Completed. There is no failure.', 'associate-attachment' ),
-				'failure_message'     => __( 'Completed. %s failed.', 'associate-attachment' )
+				'failure_message'     => __( 'Completed. %s failed.', 'associate-attachment' ),
+				'error_message'       => __( 'Aborted due to an error that cannot continue.', 'associate-attachment' ),
+				'about_message'       => __( 'Aborted.', 'associate-attachment' ),
 			);
 
 			echo '<div id="associate-attachment-back-link" style="display: none;">'
