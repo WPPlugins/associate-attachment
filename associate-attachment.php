@@ -1,23 +1,30 @@
 <?php
-/*
-Plugin Name: Associate Attachment
-Plugin URI: https://xakuro.com/wordpress/
-Description: Associate the media library image with the post.
-Author: Xakuro
-Author URI: https://xakuro.com/
-License: GPLv2
-Requires at least: 4.9
-Requires PHP: 5.6
-Version: 1.3.1
-Text Domain: associate-attachment
-Domain Path: /languages/
-*/
+/**
+ * Associate Attachment plugin for WordPress
+ *
+ * @package associate-attachment
+ * @author  ishitaka
+ * @license GPL-2.0-or-later
+ *
+ * @wordpress-plugin
+ * Plugin Name:       Associate Attachment
+ * Plugin URI:        https://xakuro.com/wordpress/associate-attachment/
+ * Description:       Associate the media library image with the post.
+ * Version:           1.3.2
+ * Requires at least: 4.9
+ * Requires PHP:      5.6
+ * Author:            Xakuro
+ * Author URI:        https://xakuro.com/
+ * License:           GPL v2 or later
+ * Text Domain:       associate-attachment
+ * Domain Path:       /languages
+ */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ASSOCIATE_ATTACHMENT_VERSION', '1.3.1' );
+define( 'ASSOCIATE_ATTACHMENT_VERSION', '1.3.2' );
 
 class Associate_Attachment {
 	public $admin;

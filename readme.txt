@@ -2,9 +2,9 @@
 Contributors: ishitaka
 Tags: images, media library
 Requires at least: 4.9
-Tested up to: 6.1
+Tested up to: 6.2
 Requires PHP: 5.6
-Stable tag: 1.3.1
+Stable tag: 1.3.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -31,6 +31,11 @@ Associate images and posts in the media library at once (set "Uploaded to").
 2. Associate Image Tool page.
 
 == Changelog ==
+
+= 1.3.2 =
+* Added a plugin action link.
+* Supported PHP 8.1 and WordPress 6.2.
+* Code refactoring.
 
 = 1.3.1 =
 * Enhanced error messages and handling.

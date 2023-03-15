@@ -1,10 +1,13 @@
 <?php
 /**
- * Associate_Attachment_Admin class.
+ * Associate Attachment Admin.
  *
- * @since 1.0.0
+ * @package associate-attachment
  */
 
+/**
+ * Associate Attachment Admin class.
+ */
 class Associate_Attachment_Admin {
 	private $parent;
 	private $tools_menu_id;
@@ -28,6 +31,7 @@ class Associate_Attachment_Admin {
 		add_action( 'admin_menu', array( $this, 'admin_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'admin_enqueue_scripts' ) );
 		add_action( 'wp_ajax_associate_attachment', array( $this, 'ajax_associate_attachment' ) );
+		add_filter( 'plugin_action_links', array( $this, 'plugin_action_links' ), 10, 2 );
 	}
 
 	/**
@@ -71,7 +75,7 @@ class Associate_Attachment_Admin {
 	 */
 	public function update_attachment_post_parent( $attachment_id, $post_id ) {
 		global $wpdb;
-		return $wpdb->query( $wpdb->prepare( "UPDATE $wpdb->posts SET post_parent=%d WHERE post_type = 'attachment' AND ID = %d", $post_id, $attachment_id ) );
+		return $wpdb->query( $wpdb->prepare( "UPDATE $wpdb->posts SET post_parent = %d WHERE post_type = 'attachment' AND ID = %d", $post_id, $attachment_id ) );
 	}
 
 	/**
@@ -258,7 +262,7 @@ class Associate_Attachment_Admin {
 					( $post_type->public || 'wp_block' === $post_type->name )
 					&& (post_type_supports( $post_type->name, 'editor' ) || post_type_supports( $post_type->name, 'thumbnail' ) )
 				) {
-					echo '<option value="' . $post_type->name . '">' . $post_type->label . '</option >';
+					echo '<option value="' . esc_attr( $post_type->name ) . '">' . esc_html( $post_type->label ) . '</option >';
 				}
 			}
 			echo '</select>';
@@ -339,5 +343,22 @@ class Associate_Attachment_Admin {
 		}
 
 		return (int) $post_id;
+	}
+
+	/**
+	 * Filters the action links displayed for each plugin in the Plugins list table.
+	 *
+	 * @since 1.3.2
+	 *
+	 * @param string[] $actions     An array of plugin action links.
+	 * @param string   $plugin_file Path to the plugin file relative to the plugins directory.
+	 * @return array An array of plugin action links.
+	 */
+	public function plugin_action_links( $actions, $plugin_file ) {
+		if ( 'associate-attachment.php' == basename( $plugin_file ) ) {
+			$tools = array( '<a href="' . admin_url( 'tools.php?page=associate-attachment' ) . '">' . esc_html__( 'Tools', 'associate-attachment' ) . '</a>' );
+			$actions = array_merge( $tools, $actions );
+		}
+		return $actions;
 	}
 }
