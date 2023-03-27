@@ -1,4 +1,4 @@
-<?php
+<?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName
 /**
  * Associate Attachment Admin.
  *
@@ -9,7 +9,11 @@
  * Associate Attachment Admin class.
  */
 class Associate_Attachment_Admin {
-	private $parent;
+	/**
+	 * Tools menu hook suffix.
+	 *
+	 * @var string
+	 */
 	private $tools_menu_id;
 
 	/**
@@ -17,8 +21,7 @@ class Associate_Attachment_Admin {
 	 *
 	 * @since 1.0.0
 	 */
-	public function __construct( $parent ) {
-		$this->parent = $parent;
+	public function __construct() {
 		add_action( 'plugins_loaded', array( $this, 'setup' ) );
 	}
 
@@ -53,9 +56,11 @@ class Associate_Attachment_Admin {
 	 * Enqueue styles and scripts in the administration panel.
 	 *
 	 * @since 1.0.0
+	 *
+	 * @param string $hook_suffix Hook suffix.
 	 */
 	public function admin_enqueue_scripts( $hook_suffix ) {
-		if ( $hook_suffix == $this->tools_menu_id ) {
+		if ( $hook_suffix === $this->tools_menu_id ) {
 			$min = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 			wp_enqueue_style( 'associate-attachment', plugins_url( '/admin-tools.css', __FILE__ ), false, ASSOCIATE_ATTACHMENT_VERSION );
 			wp_enqueue_script( 'jquery-ui-progressbar' );
@@ -75,7 +80,7 @@ class Associate_Attachment_Admin {
 	 */
 	public function update_attachment_post_parent( $attachment_id, $post_id ) {
 		global $wpdb;
-		return $wpdb->query( $wpdb->prepare( "UPDATE $wpdb->posts SET post_parent = %d WHERE post_type = 'attachment' AND ID = %d", $post_id, $attachment_id ) );
+		return $wpdb->query( $wpdb->prepare( "UPDATE $wpdb->posts SET post_parent = %d WHERE post_type = 'attachment' AND ID = %d", $post_id, $attachment_id ) ); // WPCS: db call ok, WPCS: cache ok.
 	}
 
 	/**
@@ -86,24 +91,31 @@ class Associate_Attachment_Admin {
 	public function ajax_associate_attachment() {
 		check_ajax_referer( 'associate-attachment-tool', 'nonce' );
 
-		if ( ! current_user_can( 'manage_options' ) ) { die( '-1' ); }
+		if ( ! current_user_can( 'manage_options' ) ) {
+			die( -1 );
+		}
+
+		if ( ! isset( $_REQUEST['ids'] ) ) {
+			die( -1 );
+		}
 
 		set_time_limit( 600 );
 		header( 'Content-type: application/json; charset=utf-8' );
 
-		$post_ids = (array) $_REQUEST['ids'];
-		$counter = 0;
+		$post_ids = array_map( 'absint', (array) $_REQUEST['ids'] );
+
+		$counter       = 0;
 		$error_counter = 0;
-		$messages = array();
+		$messages      = array();
 
 		try {
-			foreach( $post_ids as $post_id ) {
+			foreach ( $post_ids as $post_id ) {
 				$is_error = false;
 				$counter++;
 
 				$post = get_post( $post_id );
-				if ( $post) {
-					$title = ( mb_strlen( $post->post_title ) > 34 ) ? mb_substr( $post->post_title, 0, 32 ) . '&hellip;' : $post->post_title;
+				if ( $post ) {
+					$title   = ( mb_strlen( $post->post_title ) > 34 ) ? mb_substr( $post->post_title, 0, 32 ) . '&hellip;' : $post->post_title;
 					$content = $post->post_content;
 					$content = function_exists( 'do_blocks' ) ? do_blocks( $post->post_content ) : $post->post_content;
 					$content = do_shortcode( $content );
@@ -122,7 +134,7 @@ class Associate_Attachment_Admin {
 
 						// Get ID from URL.
 						if ( ! $attachment_id ) {
-							$url = $matches[1][$key];
+							$url           = $matches[1][ $key ];
 							$attachment_id = $this->attachment_url_to_postid( $url );
 						}
 
@@ -133,7 +145,7 @@ class Associate_Attachment_Admin {
 						}
 					}
 
-					// Featured Image
+					// Featured Image.
 					$thumbnail_id = get_post_thumbnail_id( $post_id );
 					if ( $thumbnail_id ) {
 						if ( false === $this->update_attachment_post_parent( $thumbnail_id, $post_id ) ) {
@@ -141,11 +153,27 @@ class Associate_Attachment_Admin {
 						}
 					}
 
+					// WooCommerce.
+					if ( 'product' === $post->post_type ) {
+						if ( function_exists( 'wc_get_product' ) ) {
+							$product = wc_get_product( $post_id );
+							if ( method_exists( $product, 'get_gallery_image_ids' ) ) {
+								$ids = $product->get_gallery_image_ids();
+								if ( $ids ) {
+									foreach ( $ids as $id ) {
+										if ( false === $this->update_attachment_post_parent( $id, $post_id ) ) {
+											$is_error = true;
+										}
+									}
+								}
+							}
+						}
+					}
+
 					if ( $is_error ) {
-						$messages[] = esc_html( sprintf( __( '"%s" (ID %d) failed.', 'associate-attachment' ), $title, $post_id ) );
+						/* translators: 1: Post title, 2: Post id. */
+						$messages[] = esc_html( sprintf( __( '"%1$s" (ID %2$d) failed.', 'associate-attachment' ), $title, $post_id ) );
 						$error_counter++;
-					} else {
-						// $messages[] = esc_html( sprintf( __( '"%s" (ID %d) associated.', 'associate-attachment' ), $title, $post_id ) );
 					}
 				}
 			}
@@ -153,7 +181,15 @@ class Associate_Attachment_Admin {
 			$messages[] = $e->getMessage();
 		}
 
-		die( json_encode( array( 'count' => $counter, 'error_count' => $error_counter, 'messages' => $messages ) ) );
+		die(
+			wp_json_encode(
+				array(
+					'count'       => $counter,
+					'error_count' => $error_counter,
+					'messages'    => $messages,
+				)
+			)
+		);
 	}
 
 	/**
@@ -171,29 +207,35 @@ class Associate_Attachment_Admin {
 		if ( isset( $_POST['associate-attachment-detach-button'] ) ) {
 			check_admin_referer( 'associate-attachment' );
 
-			if ( false !== $wpdb->query( "UPDATE $wpdb->posts SET post_parent = 0 WHERE post_type = 'attachment' AND post_parent <> 0;" ) ) {
+			$result = $wpdb->query( "UPDATE $wpdb->posts SET post_parent = 0 WHERE post_type = 'attachment' AND post_parent <> 0;" ); // WPCS: db call ok, WPCS: cache ok.
+			if ( false !== $result ) {
 				echo '<div class="notice notice-success is-dismissible"><p><strong>' . esc_html__( 'Detached.', 'associate-attachment' ) . '</strong></p></div>';
 			} else {
 				echo '<div class="notice notice-error is-dismissible"><p><strong>' . esc_html__( 'Failed to detach.', 'associate-attachment' ) . '</strong></p></div>';
 			}
 		}
 
-		if ( isset( $_POST['associate-attachment-attach-button'] ) ) {
+		if ( isset( $_POST['associate-attachment-attach-button'] ) && isset( $_REQUEST['associate-attachment-post-type'] ) ) {
 			check_admin_referer( 'associate-attachment' );
 
-			$post_type = sanitize_text_field( $_REQUEST['associate-attachment-post-type'] );
+			$post_type        = sanitize_text_field( wp_unslash( $_REQUEST['associate-attachment-post-type'] ) );
 			$post_type_object = get_post_type_object( $post_type );
-			$posts = $wpdb->get_results( $wpdb->prepare(
-				"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND (" .
-				" post_status = 'publish'" .
-				" OR post_status = 'private'" .
-				" OR post_status = 'future'" .
-				" OR post_status = 'draft'" . 
-				" OR post_status = 'pending'" .
-				") ORDER BY ID DESC",
-				$post_type
-			) );
+
+			$posts = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND (
+					post_status = 'publish'
+					OR post_status = 'private'
+					OR post_status = 'future'
+					OR post_status = 'draft'
+					OR post_status = 'pending'
+					) ORDER BY ID DESC",
+					$post_type
+				)
+			); // WPCS: db call ok, WPCS: cache ok.
+
 			if ( ! $posts || count( $posts ) === 0 ) {
+				/* translators: %s: Post type label. */
 				echo '<p>' . esc_html( sprintf( __( '%s was not found.', 'associate-attachment' ), $post_type_object->label ) ) . '</p>';
 				echo '<div id="associate-attachment-back-link">'
 					. '<p><a href="' . esc_url( admin_url( 'tools.php?page=associate-attachment' ) ) . '">' . esc_html__( '&laquo; Back to Tools page', 'associate-attachment' ) . '</a></p>'
@@ -201,6 +243,7 @@ class Associate_Attachment_Admin {
 				echo '</div>'; // .wrap
 				return;
 			}
+
 			$post_ids = array();
 			foreach ( $posts as $post ) {
 				$post_ids[] = $post->ID;
@@ -224,6 +267,7 @@ class Associate_Attachment_Admin {
 				'count_per_step'      => $count_per_step,
 				'stop_button_message' => __( 'Abort...', 'associate-attachment' ),
 				'success_message'     => __( 'Completed. There is no failure.', 'associate-attachment' ),
+				/* translators: %s: Failure count. */
 				'failure_message'     => __( 'Completed. %s failed.', 'associate-attachment' ),
 				'error_message'       => __( 'Aborted due to an error that cannot continue.', 'associate-attachment' ),
 				'about_message'       => __( 'Aborted.', 'associate-attachment' ),
@@ -239,14 +283,18 @@ class Associate_Attachment_Admin {
 			echo '</div>';
 			echo '<p><input type="button" class="button hide-if-no-js" name="associate-attachment-stop-bottun" id="associate-attachment-stop-bottun" value="' . esc_html__( 'Stop', 'associate-attachment' ) . '" /></p>';
 			echo '<h3 class="title">' . esc_html__( 'Status', 'associate-attachment' ) . '</h3>';
+			/* translators: %s: Post type. */
 			echo '<p>' . esc_html( sprintf( __( 'Post Type: %s', 'associate-attachment' ), $post_type_object->label ) ) . '</p>';
+			/* translators: %s: Total count. */
 			echo '<p>' . esc_html( sprintf( __( 'Total: %s', 'associate-attachment' ), $post_count ) ) . '</p>';
+			/* translators: %s: Success count. */
 			echo '<p>' . sprintf( esc_html__( 'Success: %s', 'associate-attachment' ), '<span id="associate-attachment-success-count">0</span>' ) . '</p>';
+			/* translators: %s: Failure count. */
 			echo '<p>' . sprintf( esc_html__( 'Failure: %s', 'associate-attachment' ), '<span id="associate-attachment-error-count">0</span>' ) . '</p>';
 			echo '<ol id="associate-attachment-msg"></ol>';
 
 			echo '<script type="text/javascript">';
-			echo 'new AssociateAttachmentTool(' . json_encode( $associate_attachment_values, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ');';
+			echo 'new AssociateAttachmentTool(' . wp_json_encode( $associate_attachment_values, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ');';
 			echo '</script>' . "\n";
 		} else {
 			echo '<form method="post" action="">';
@@ -260,7 +308,7 @@ class Associate_Attachment_Admin {
 			foreach ( $post_types as $post_type ) {
 				if (
 					( $post_type->public || 'wp_block' === $post_type->name )
-					&& (post_type_supports( $post_type->name, 'editor' ) || post_type_supports( $post_type->name, 'thumbnail' ) )
+					&& ( post_type_supports( $post_type->name, 'editor' ) || post_type_supports( $post_type->name, 'thumbnail' ) )
 				) {
 					echo '<option value="' . esc_attr( $post_type->name ) . '">' . esc_html( $post_type->label ) . '</option >';
 				}
@@ -272,7 +320,8 @@ class Associate_Attachment_Admin {
 
 			echo '<p><label for="associate-attachment-detach-check"><input name="associate-attachment-detach-check" type="checkbox" id="associate-attachment-detach-check" value="1" onchange="document.getElementById(\'associate-attachment-detach-button\').disabled = !this.checked;">' .
 				esc_html__( 'Detach all medias association.', 'associate-attachment' ) . '</label>';
-			printf( '<p><input type="submit" class="button button-danger" name="associate-attachment-detach-button" id="associate-attachment-detach-button" value="%s" disabled onclick="return confirm( \'%s\' );" /></p>',
+			printf(
+				'<p><input type="submit" class="button button-danger" name="associate-attachment-detach-button" id="associate-attachment-detach-button" value="%s" disabled onclick="return confirm( \'%s\' );" /></p>',
 				esc_attr( __( 'Detach', 'associate-attachment' ) ),
 				esc_js( __( "Detach all medias association.\nThis action cannot be undone.\nClick 'Cancel' to go back, 'OK' to confirm the detach.", 'associate-attachment' ) )
 			);
@@ -283,7 +332,7 @@ class Associate_Attachment_Admin {
 	}
 
 	/**
-	 * attachment_url_to_postid() subsize support version.
+	 * The attachment_url_to_postid() subsize support version.
 	 *
 	 * @since 1.2.1
 	 *
@@ -298,8 +347,8 @@ class Associate_Attachment_Admin {
 		$dir  = wp_get_upload_dir();
 		$path = $url;
 
-		$site_url   = parse_url( $dir['url'] );
-		$image_path = parse_url( $path );
+		$site_url   = wp_parse_url( $dir['url'] );
+		$image_path = wp_parse_url( $path );
 
 		// Force the protocols to match if needed.
 		if ( isset( $image_path['scheme'] ) && ( $image_path['scheme'] !== $site_url['scheme'] ) ) {
@@ -311,32 +360,32 @@ class Associate_Attachment_Admin {
 		}
 
 		$mime_type = wp_check_filetype( $path );
-		$is_image = 0 === strpos( $mime_type['type'], 'image/' );
+		$is_image  = ( 0 === strpos( $mime_type['type'], 'image/' ) );
 
 		if ( $is_image ) {
-			$sql = $wpdb->prepare(
-				"SELECT pm.post_id FROM $wpdb->postmeta as pm INNER JOIN $wpdb->posts as p ON ( pm.post_id = p.ID ) " .
-				"WHERE p.post_type = 'attachment' AND p.post_status = 'inherit' AND pm.meta_key = '_wp_attachment_metadata' AND meta_value LIKE %s",
-				'%' . basename( $path ) . '%'
-			);
+			$post_id = $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT pm.post_id FROM $wpdb->postmeta as pm INNER JOIN $wpdb->posts as p ON ( pm.post_id = p.ID ) " .
+					"WHERE p.post_type = 'attachment' AND p.post_status = 'inherit' AND pm.meta_key = '_wp_attachment_metadata' AND meta_value LIKE %s",
+					'%' . basename( $path ) . '%'
+				)
+			); // WPCS: db call ok, WPCS: cache ok.
 		} else {
-			$sql = $wpdb->prepare(
-				"SELECT post_id FROM $wpdb->postmeta WHERE meta_key = '_wp_attached_file' AND meta_value = %s",
-				$path
-			);
+			$post_id = $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT post_id FROM $wpdb->postmeta WHERE meta_key = '_wp_attached_file' AND meta_value = %s",
+					$path
+				)
+			); // WPCS: db call ok, WPCS: cache ok.
 		}
-
-		$post_id = $wpdb->get_var( $sql );
 
 		if ( $post_id && $is_image ) {
 			$meta = wp_get_attachment_metadata( $post_id );
 			if ( isset( $meta['file'], $meta['sizes'] ) ) {
-				$path = basename( $path );
-
-				$original_file = basename( $meta['file'] );
+				$path                = basename( $path );
+				$original_file       = basename( $meta['file'] );
 				$cropped_image_files = wp_list_pluck( $meta['sizes'], 'file' );
-
-				if ( ! ( $original_file === $path || in_array( $path, $cropped_image_files ) ) ) {
+				if ( ! ( $original_file === $path || in_array( $path, $cropped_image_files, true ) ) ) {
 					$post_id = null;
 				}
 			}
@@ -355,8 +404,8 @@ class Associate_Attachment_Admin {
 	 * @return array An array of plugin action links.
 	 */
 	public function plugin_action_links( $actions, $plugin_file ) {
-		if ( 'associate-attachment.php' == basename( $plugin_file ) ) {
-			$tools = array( '<a href="' . admin_url( 'tools.php?page=associate-attachment' ) . '">' . esc_html__( 'Tools', 'associate-attachment' ) . '</a>' );
+		if ( 'associate-attachment.php' === basename( $plugin_file ) ) {
+			$tools   = array( '<a href="' . admin_url( 'tools.php?page=associate-attachment' ) . '">' . esc_html__( 'Tools', 'associate-attachment' ) . '</a>' );
 			$actions = array_merge( $tools, $actions );
 		}
 		return $actions;

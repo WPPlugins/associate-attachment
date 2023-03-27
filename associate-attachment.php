@@ -1,4 +1,4 @@
-<?php
+<?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName
 /**
  * Associate Attachment plugin for WordPress
  *
@@ -10,7 +10,7 @@
  * Plugin Name:       Associate Attachment
  * Plugin URI:        https://xakuro.com/wordpress/associate-attachment/
  * Description:       Associate the media library image with the post.
- * Version:           1.3.2
+ * Version:           1.4.0
  * Requires at least: 4.9
  * Requires PHP:      5.6
  * Author:            Xakuro
@@ -24,9 +24,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ASSOCIATE_ATTACHMENT_VERSION', '1.3.2' );
+define( 'ASSOCIATE_ATTACHMENT_VERSION', '1.4.0' );
 
+/**
+ * Associate Attachment Main class.
+ */
 class Associate_Attachment {
+	/**
+	 * Associate Attachment Admin.
+	 *
+	 * @var Associate_Attachment_Admin
+	 */
 	public $admin;
 
 	/**
@@ -39,7 +47,7 @@ class Associate_Attachment {
 
 		if ( is_admin() ) {
 			require_once __DIR__ . '/admin.php';
-			$admin = new Associate_Attachment_Admin( $this );
+			$admin = new Associate_Attachment_Admin();
 		}
 	}
 }
