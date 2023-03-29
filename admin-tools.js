@@ -75,7 +75,7 @@ var AssociateAttachmentTool;
       $.ajax({
         type: "POST",
         url: ajaxurl,
-        data: { action: "associate_attachment", nonce: parameters.nonce, ids: ids }
+        data: { action: "associate_attachment", nonce: parameters.nonce, ids: ids, enable_acf: parameters.enable_acf }
       }).done(function(response) {
         if (response !== Object(response)) {
           response = new Object;
