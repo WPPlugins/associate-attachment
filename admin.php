@@ -110,6 +110,7 @@ class Associate_Attachment_Admin {
 		}
 
 		$enable_acf = ( isset( $_REQUEST['enable_acf'] ) && 'true' === $_REQUEST['enable_acf'] );
+		$enable_scf = ( isset( $_REQUEST['enable_scf'] ) && 'true' === $_REQUEST['enable_scf'] );
 
 		set_time_limit( 600 );
 		header( 'Content-type: application/json; charset=utf-8' );
@@ -161,12 +162,14 @@ class Associate_Attachment_Admin {
 
 					// Gallery shortcode.
 					$matches = array();
-					if ( preg_match( '/\[gallery .*?ids\s*=\s*[\"|\']\s*([0-9]+([\s,]*[0-9]+)*).*?[\"|\'].*?\]/i', $content, $matches ) ) {
-						$ids = explode( ',', $matches[1] );
-						foreach ( $ids as $id ) {
-							if ( false === $this->update_attachment_post_parent( (int) $id, $post_id ) ) {
-								$is_error = true;
-								break;
+					if ( preg_match_all( '/\[gallery .*?ids\s*=\s*[\"|\']\s*([0-9]+([\s,]*[0-9]+)*).*?[\"|\'].*?\]/i', $content, $matches ) ) {
+						foreach ( $matches[1] as $value ) {
+							$ids = explode( ',', $value );
+							foreach ( $ids as $id ) {
+								if ( false === $this->update_attachment_post_parent( (int) $id, $post_id ) ) {
+									$is_error = true;
+									break;
+								}
 							}
 						}
 					}
@@ -198,7 +201,14 @@ class Associate_Attachment_Admin {
 
 					// For Advanced Custom Fields plugin.
 					if ( $enable_acf ) {
-						if ( ! $this->associate_attachment_for_acf( $post_id, $title, $messages ) ) {
+						if ( ! $this->associate_attachment_for_acf( $post, $title, $messages ) ) {
+							$is_error = true;
+						}
+					}
+
+					// For Smart Custom Fields plugin.
+					if ( $enable_scf ) {
+						if ( ! $this->associate_attachment_for_scf( $post, $title, $messages ) ) {
 							$is_error = true;
 						}
 					}
@@ -230,16 +240,16 @@ class Associate_Attachment_Admin {
 	 *
 	 * @since 1.5.0
 	 *
-	 * @param int    $post_id    Post ID.
-	 * @param string $post_title Post title.
-	 * @param array  $messages   Array of messages.
+	 * @param WP_Post $post       Post.
+	 * @param string  $post_title Post title.
+	 * @param array   $messages   Array of messages.
 	 */
-	private function associate_attachment_for_acf( $post_id, $post_title, &$messages ) {
+	private function associate_attachment_for_acf( $post, $post_title, &$messages ) {
 		if ( ! function_exists( 'get_field_objects' ) ) {
 			return true;
 		}
 
-		$fields = get_field_objects( $post_id );
+		$fields = get_field_objects( $post->ID );
 		if ( $fields ) {
 			$images = array();
 			foreach ( $fields as $field ) {
@@ -287,9 +297,85 @@ class Associate_Attachment_Admin {
 					$id = attachment_url_to_postid( $image );
 				}
 				if ( $id ) {
-					if ( false === $this->update_attachment_post_parent( $id, $post_id ) ) {
+					if ( false === $this->update_attachment_post_parent( $id, $post->ID ) ) {
 						return false;
 					}
+				}
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Associate attachment image for SCF.
+	 *
+	 * @since 1.6.0
+	 *
+	 * @param WP_Post $post       Post.
+	 * @param string  $post_title Post title.
+	 * @param array   $messages   Array of messages.
+	 */
+	private function associate_attachment_for_scf( $post, $post_title, &$messages ) {
+		if ( ! class_exists( 'SCF' ) ) {
+			return true;
+		}
+
+		$settings = SCF::get_settings( $post );
+		if ( empty( $settings ) ) {
+			return true;
+		}
+
+		$field_types = array();
+		foreach ( $settings as $setting ) {
+			$groups = $setting->get_groups();
+			foreach ( $groups as $group ) {
+				$is_repeatable = $group->is_repeatable();
+				$group_name    = $group->get_name();
+				if ( $is_repeatable && $group_name ) {
+					$fields     = $group->get_fields();
+					$sub_fields = array();
+					foreach ( $fields as $key => $field ) {
+						$sub_fields[ $field->get( 'name' ) ] = $field->get_attribute( 'type' );
+					}
+					$field_types[ $group_name ] = $sub_fields;
+				} else {
+					$fields = $group->get_fields();
+					foreach ( $fields as $field ) {
+						$field_types[ $field->get( 'name' ) ] = $field->get_attribute( 'type' );
+					}
+				}
+			}
+		}
+
+		$fields = SCF::gets( $post->ID );
+		if ( empty( $fields ) ) {
+			return true;
+		}
+
+		$ids = array();
+		foreach ( $fields as $name => $value ) {
+			if ( isset( $field_types[ $name ] ) ) {
+				if ( is_array( $field_types[ $name ] ) ) {
+					foreach ( $value as $sub_fields ) {
+						foreach ( $sub_fields as $sub_name => $sub_value ) {
+							if ( 'image' === $field_types[ $name ][ $sub_name ] && ! empty( $sub_value ) ) {
+								$ids[] = (int) $sub_value;
+							}
+						}
+					}
+				} else {
+					if ( 'image' === $field_types[ $name ] && ! empty( $value ) ) {
+						$ids[] = (int) $value;
+					}
+				}
+			}
+		}
+
+		if ( $ids ) {
+			foreach ( $ids as $id ) {
+				if ( false === $this->update_attachment_post_parent( $id, $post->ID ) ) {
+					return false;
 				}
 			}
 		}
@@ -325,6 +411,7 @@ class Associate_Attachment_Admin {
 
 			$post_type        = sanitize_text_field( wp_unslash( $_REQUEST['associate-attachment-post-type'] ) );
 			$enabel_acf       = isset( $_REQUEST['associate-attachment-attach-acf'] );
+			$enabel_scf       = isset( $_REQUEST['associate-attachment-attach-scf'] );
 			$post_type_object = get_post_type_object( $post_type );
 
 			$posts = $wpdb->get_results(
@@ -378,6 +465,7 @@ class Associate_Attachment_Admin {
 				'error_message'       => __( 'Aborted due to an error that cannot continue.', 'associate-attachment' ),
 				'about_message'       => __( 'Aborted.', 'associate-attachment' ),
 				'enable_acf'          => $enabel_acf,
+				'enable_scf'          => $enabel_scf,
 			);
 
 			echo '<div id="associate-attachment-back-link" style="display: none;">'
@@ -427,9 +515,16 @@ class Associate_Attachment_Admin {
 
 			$enabel_acf   = false;
 			$activate_acf = function_exists( 'get_field_objects' );
+			$enabel_scf   = false;
+			$activate_scf = class_exists( 'SCF' );
+
 			echo '<p><label><input id="associate-attachment-attach-acf" name="associate-attachment-attach-acf" type="checkbox" value="1"'
 				. checked( $enabel_acf, 1, false ) . disabled( $activate_acf, false, false ) . '>'
 				. esc_html__( 'Find image fields for Advanced Custom Fields plugin', 'associate-attachment' ) . '</label></p>';
+
+			echo '<p><label><input id="associate-attachment-attach-scf" name="associate-attachment-attach-scf" type="checkbox" value="1"'
+				. checked( $enabel_scf, 1, false ) . disabled( $activate_scf, false, false ) . '>'
+				. esc_html__( 'Find image fields for Smart Custom Fields plugin', 'associate-attachment' ) . '</label></p>';
 
 			echo '<p><input type="submit" class="button button-primary hide-if-no-js" name="associate-attachment-attach-button" id="associate-attachment-attach-button" value="' . esc_html__( 'Association', 'associate-attachment' ) . '" /></p>';
 
