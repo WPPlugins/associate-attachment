@@ -109,8 +109,9 @@ class Associate_Attachment_Admin {
 			die( -1 );
 		}
 
-		$enable_acf = ( isset( $_REQUEST['enable_acf'] ) && 'true' === $_REQUEST['enable_acf'] );
-		$enable_scf = ( isset( $_REQUEST['enable_scf'] ) && 'true' === $_REQUEST['enable_scf'] );
+		$enable_shortcode = ( isset( $_REQUEST['enable_shortcode'] ) && 'true' === $_REQUEST['enable_shortcode'] );
+		$enable_acf       = ( isset( $_REQUEST['enable_acf'] ) && 'true' === $_REQUEST['enable_acf'] );
+		$enable_scf       = ( isset( $_REQUEST['enable_scf'] ) && 'true' === $_REQUEST['enable_scf'] );
 
 		set_time_limit( 600 );
 		header( 'Content-type: application/json; charset=utf-8' );
@@ -133,7 +134,10 @@ class Associate_Attachment_Admin {
 
 					// phpcs:ignore Squiz.PHP.CommentedOutCode.Found
 					// $content = function_exists( 'do_blocks' ) ? do_blocks( $content ) : $content;
-					// $content = do_shortcode( $content );
+
+					if ( $enable_shortcode ) {
+						$content = do_shortcode( $content );
+					}
 
 					$matches = array();
 					preg_match_all( '/<img .*?src\s*=\s*[\"|\'](.*?)[\"|\'].*?>/i', $content, $matches );
@@ -161,14 +165,16 @@ class Associate_Attachment_Admin {
 					}
 
 					// Gallery shortcode.
-					$matches = array();
-					if ( preg_match_all( '/\[gallery .*?ids\s*=\s*[\"|\']\s*([0-9]+([\s,]*[0-9]+)*).*?[\"|\'].*?\]/i', $content, $matches ) ) {
-						foreach ( $matches[1] as $value ) {
-							$ids = explode( ',', $value );
-							foreach ( $ids as $id ) {
-								if ( false === $this->update_attachment_post_parent( (int) $id, $post_id ) ) {
-									$is_error = true;
-									break;
+					if ( ! $enable_shortcode ) {
+						$matches = array();
+						if ( preg_match_all( '/\[gallery .*?ids\s*=\s*[\"|\']\s*([0-9]+([\s,]*[0-9]+)*).*?[\"|\'].*?\]/i', $content, $matches ) ) {
+							foreach ( $matches[1] as $value ) {
+								$ids = explode( ',', $value );
+								foreach ( $ids as $id ) {
+									if ( false === $this->update_attachment_post_parent( (int) $id, $post_id ) ) {
+										$is_error = true;
+										break;
+									}
 								}
 							}
 						}
@@ -410,6 +416,7 @@ class Associate_Attachment_Admin {
 			check_admin_referer( 'associate-attachment' );
 
 			$post_type        = sanitize_text_field( wp_unslash( $_REQUEST['associate-attachment-post-type'] ) );
+			$enabel_shortcode = isset( $_REQUEST['associate-attachment-attach-shortcode'] );
 			$enabel_acf       = isset( $_REQUEST['associate-attachment-attach-acf'] );
 			$enabel_scf       = isset( $_REQUEST['associate-attachment-attach-scf'] );
 			$post_type_object = get_post_type_object( $post_type );
@@ -466,6 +473,7 @@ class Associate_Attachment_Admin {
 				'about_message'       => __( 'Aborted.', 'associate-attachment' ),
 				'enable_acf'          => $enabel_acf,
 				'enable_scf'          => $enabel_scf,
+				'enable_shortcode'    => $enabel_shortcode,
 			);
 
 			echo '<div id="associate-attachment-back-link" style="display: none;">'
@@ -513,10 +521,15 @@ class Associate_Attachment_Admin {
 			echo '</select>';
 			echo '</p>';
 
-			$enabel_acf   = false;
-			$activate_acf = function_exists( 'get_field_objects' );
-			$enabel_scf   = false;
-			$activate_scf = class_exists( 'SCF' );
+			$enabel_shortcode = false;
+			$enabel_acf       = false;
+			$activate_acf     = function_exists( 'get_field_objects' );
+			$enabel_scf       = false;
+			$activate_scf     = class_exists( 'SCF' );
+
+			echo '<p><label><input id="associate-attachment-attach-shortcode" name="associate-attachment-attach-shortcode" type="checkbox" value="1"'
+				. checked( $enabel_shortcode, 1, false ) . '>'
+				. esc_html__( 'Find shortcode images', 'associate-attachment' ) . '</label></p>';
 
 			echo '<p><label><input id="associate-attachment-attach-acf" name="associate-attachment-attach-acf" type="checkbox" value="1"'
 				. checked( $enabel_acf, 1, false ) . disabled( $activate_acf, false, false ) . '>'

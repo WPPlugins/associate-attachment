@@ -2,9 +2,9 @@
 Contributors: ishitaka
 Tags: images, media library
 Requires at least: 4.9
-Tested up to: 6.2
+Tested up to: 6.4
 Requires PHP: 5.6
-Stable tag: 1.6.0
+Stable tag: 1.7.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -31,6 +31,10 @@ Associate images and posts in the media library at once (set "Uploaded to").
 2. Associate Image Tool page.
 
 == Changelog ==
+
+= 1.7.0 =
+* Added support for shortcode images.
+* Supported WordPress 6.3.
 
 = 1.6.0 =
 * Added support for Smart Custom Fields image fields.
