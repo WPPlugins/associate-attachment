@@ -2,9 +2,9 @@
 Contributors: ishitaka
 Tags: images, media library
 Requires at least: 4.9
-Tested up to: 6.4
+Tested up to: 6.5
 Requires PHP: 5.6
-Stable tag: 1.7.0
+Stable tag: 1.7.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,6 +13,14 @@ Associate the media library image with the post.
 == Description ==
 
 Associate images and posts in the media library at once (set "Uploaded to"). 
+
+= Supported media files =
+
+* Images in post content
+* Featured images
+* WooCommerce products and product gallery images
+* Image Field in Advanced Custom Fields plugin
+* Image Field in Smart Custom Fields plugin
 
 == Installation ==
 
@@ -31,6 +39,9 @@ Associate images and posts in the media library at once (set "Uploaded to").
 2. Associate Image Tool page.
 
 == Changelog ==
+
+= 1.7.1 =
+* Adhered WordPress coding standards 3.0.1.
 
 = 1.7.0 =
 * Added support for shortcode images.

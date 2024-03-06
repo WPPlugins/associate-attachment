@@ -81,6 +81,7 @@ class Associate_Attachment_Admin {
 	public function update_attachment_post_parent( $attachment_id, $post_id ) {
 		global $wpdb;
 
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		return $wpdb->update(
 			$wpdb->posts,
 			array( 'post_parent' => $post_id ),
@@ -90,7 +91,7 @@ class Associate_Attachment_Admin {
 			),
 			array( '%d' ),
 			array( '%s', '%d' )
-		); // WPCS: db call ok, WPCS: cache ok.
+		);
 	}
 
 	/**
@@ -125,7 +126,7 @@ class Associate_Attachment_Admin {
 		try {
 			foreach ( $post_ids as $post_id ) {
 				$is_error = false;
-				$counter++;
+				++$counter;
 
 				$post = get_post( $post_id );
 				if ( $post ) {
@@ -207,14 +208,14 @@ class Associate_Attachment_Admin {
 
 					// For Advanced Custom Fields plugin.
 					if ( $enable_acf ) {
-						if ( ! $this->associate_attachment_for_acf( $post, $title, $messages ) ) {
+						if ( ! $this->associate_attachment_for_acf( $post ) ) {
 							$is_error = true;
 						}
 					}
 
 					// For Smart Custom Fields plugin.
 					if ( $enable_scf ) {
-						if ( ! $this->associate_attachment_for_scf( $post, $title, $messages ) ) {
+						if ( ! $this->associate_attachment_for_scf( $post ) ) {
 							$is_error = true;
 						}
 					}
@@ -222,7 +223,7 @@ class Associate_Attachment_Admin {
 					if ( $is_error ) {
 						/* translators: 1: Post title, 2: Post id. */
 						$messages[] = esc_html( sprintf( __( '"%1$s" (ID %2$d) failed.', 'associate-attachment' ), $title, $post_id ) );
-						$error_counter++;
+						++$error_counter;
 					}
 				}
 			}
@@ -246,11 +247,9 @@ class Associate_Attachment_Admin {
 	 *
 	 * @since 1.5.0
 	 *
-	 * @param WP_Post $post       Post.
-	 * @param string  $post_title Post title.
-	 * @param array   $messages   Array of messages.
+	 * @param WP_Post $post Post.
 	 */
-	private function associate_attachment_for_acf( $post, $post_title, &$messages ) {
+	private function associate_attachment_for_acf( $post ) {
 		if ( ! function_exists( 'get_field_objects' ) ) {
 			return true;
 		}
@@ -318,11 +317,9 @@ class Associate_Attachment_Admin {
 	 *
 	 * @since 1.6.0
 	 *
-	 * @param WP_Post $post       Post.
-	 * @param string  $post_title Post title.
-	 * @param array   $messages   Array of messages.
+	 * @param WP_Post $post Post.
 	 */
-	private function associate_attachment_for_scf( $post, $post_title, &$messages ) {
+	private function associate_attachment_for_scf( $post ) {
 		if ( ! class_exists( 'SCF' ) ) {
 			return true;
 		}
@@ -370,10 +367,8 @@ class Associate_Attachment_Admin {
 							}
 						}
 					}
-				} else {
-					if ( 'image' === $field_types[ $name ] && ! empty( $value ) ) {
-						$ids[] = (int) $value;
-					}
+				} elseif ( 'image' === $field_types[ $name ] && ! empty( $value ) ) {
+					$ids[] = (int) $value;
 				}
 			}
 		}
@@ -404,7 +399,8 @@ class Associate_Attachment_Admin {
 		if ( isset( $_POST['associate-attachment-detach-button'] ) ) {
 			check_admin_referer( 'associate-attachment' );
 
-			$result = $wpdb->query( "UPDATE $wpdb->posts SET post_parent = 0 WHERE post_type = 'attachment' AND post_parent <> 0;" ); // WPCS: db call ok, WPCS: cache ok.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$result = $wpdb->query( "UPDATE $wpdb->posts SET post_parent = 0 WHERE post_type = 'attachment' AND post_parent <> 0;" );
 			if ( false !== $result ) {
 				echo '<div class="notice notice-success is-dismissible"><p><strong>' . esc_html__( 'Detached.', 'associate-attachment' ) . '</strong></p></div>';
 			} else {
@@ -421,6 +417,7 @@ class Associate_Attachment_Admin {
 			$enabel_scf       = isset( $_REQUEST['associate-attachment-attach-scf'] );
 			$post_type_object = get_post_type_object( $post_type );
 
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$posts = $wpdb->get_results(
 				$wpdb->prepare(
 					"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND (
@@ -432,7 +429,7 @@ class Associate_Attachment_Admin {
 					) ORDER BY ID DESC",
 					$post_type
 				)
-			); // WPCS: db call ok, WPCS: cache ok.
+			);
 
 			if ( ! $posts || count( $posts ) === 0 ) {
 				/* translators: %s: Post type label. */
@@ -588,20 +585,22 @@ class Associate_Attachment_Admin {
 		$is_image  = ( 0 === strpos( $mime_type['type'], 'image/' ) );
 
 		if ( $is_image ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$post_id = $wpdb->get_var(
 				$wpdb->prepare(
 					"SELECT pm.post_id FROM $wpdb->postmeta as pm INNER JOIN $wpdb->posts as p ON ( pm.post_id = p.ID ) " .
 					"WHERE p.post_type = 'attachment' AND p.post_status = 'inherit' AND pm.meta_key = '_wp_attachment_metadata' AND meta_value LIKE %s",
 					'%' . basename( $path ) . '%'
 				)
-			); // WPCS: db call ok, WPCS: cache ok.
+			);
 		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$post_id = $wpdb->get_var(
 				$wpdb->prepare(
 					"SELECT post_id FROM $wpdb->postmeta WHERE meta_key = '_wp_attached_file' AND meta_value = %s",
 					$path
 				)
-			); // WPCS: db call ok, WPCS: cache ok.
+			);
 		}
 
 		if ( $post_id && $is_image ) {
